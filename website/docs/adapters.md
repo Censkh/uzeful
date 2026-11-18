@@ -1,6 +1,6 @@
 ---
 sidebar_position: 4
-description: Connect Uzeful to Bun, Cloudflare Workers, queues, scheduled jobs, and Express with working handler examples.
+description: Connect Uzeful to Bun, Cloudflare Workers, AWS Lambda, queues, scheduled jobs, and Express with working handler examples.
 ---
 
 # Runtime adapters
@@ -11,6 +11,7 @@ Choose the adapter at your application's entry point. Your handler reads typed d
 | --- | --- | --- |
 | Bun | `uzeful/bun` | `getEnv` in `app.fetch(handler, options)` |
 | Cloudflare Workers | `uzeful/cloudflare` | Worker bindings, passed by the runtime |
+| AWS Lambda | `uzeful/aws-lambda` | `getEnv` in the app constructor |
 | Express | `uzeful/express` | `getEnv` in the app constructor |
 
 All `fetch` adapters expect an async handler: `async () => Response`. Runtime-neutral dependencies can move between adapters; platform-specific bindings still need replacements.
@@ -97,6 +98,48 @@ Use your application's validation before treating message bodies as domain objec
 
 Scheduled and queue handlers have environment and state, but no HTTP request. Hooks used in these handlers should not read `uzeContext().request`.
 
+## AWS Lambda
+
+The HTTP handler takes payload format 2.0, which API Gateway HTTP APIs and Lambda Function URLs send:
+
+```ts title="src/handler.ts"
+import { LambdaUzefulApp } from "uzeful/aws-lambda";
+
+// Create clients once, outside the handler: warm invocations reuse them.
+const env = { serviceName: process.env.SERVICE_NAME ?? "api" };
+
+const app = new LambdaUzefulApp({ getEnv: () => env });
+const uzeContext = app.hooks.uzeContext;
+
+export const handler = app.fetch(async () => {
+  return Response.json({ service: uzeContext().env.serviceName });
+});
+```
+
+Bundle the handler for Lambda's Node.js runtime (Uzeful ships TypeScript source), for example `esbuild src/handler.ts --bundle --platform=node --format=esm --outfile=dist/handler.mjs`. The adapter converts the event to a Fetch `Request`, folding payload 2.0's `cookies` back into a `Cookie` header and decoding base64 bodies. On the way out, `Set-Cookie` headers become the result's `cookies`, and binary responses are base64-encoded. `rawContext` holds `{ event, context }`, Lambda's context object included (`getRemainingTimeInMillis()`).
+
+`getEnv(event, context)` runs for each invocation and may be async.
+
+### Scheduled jobs and SQS
+
+```ts
+import { uzeLambdaSqs } from "uzeful/aws-lambda";
+
+// An EventBridge rule or EventBridge Scheduler target.
+export const scheduled = app.run(async () => {
+  console.log("Scheduled run:", uzeContext().env.serviceName);
+});
+
+// An SQS event source. Return the records to retry (enable ReportBatchItemFailures); throwing retries the batch.
+export const queue = app.sqs(async () => {
+  const { Records } = uzeLambdaSqs();
+  const failed = Records.filter((record) => !record.body);
+  return { batchItemFailures: failed.map((record) => ({ itemIdentifier: record.messageId })) };
+});
+```
+
+Scheduled and SQS handlers have environment and state, but no HTTP request.
+
 ## Express
 
 Install Express alongside Uzeful:
@@ -132,6 +175,7 @@ Mount the adapter before middleware that consumes the request body if your hooks
 `uzeContext().waitUntil(...)` tracks work in every adapter:
 
 - **Cloudflare:** forwards the work to the execution context's `waitUntil`.
+- **AWS Lambda:** finishes all tracked work, after-response callbacks included, before the handler returns. Lambda freezes the process once it returns, so work left running would stall or resume during a later invocation. The response waits for that work; send long jobs to a queue instead.
 - **Bun:** uses your supplied `waitUntil` callback, or attaches a rejection handler by default.
 - **Express:** tracks the promise through Uzeful without a host lifetime-extension mechanism.
 - **Tests:** `app.test` waits for tracked work and reports background failures.
