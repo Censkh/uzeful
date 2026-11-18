@@ -11,7 +11,7 @@ Choose the adapter at your application's entry point. Your handler reads typed d
 | --- | --- | --- |
 | Bun | `uzeful/bun` | `getEnv` in `app.fetch(handler, options)` |
 | Cloudflare Workers | `uzeful/cloudflare` | Worker bindings, passed by the runtime |
-| AWS Lambda | `uzeful/aws-lambda` | `getEnv` in the app constructor |
+| AWS Lambda | `uzeful/aws` | `getEnv` in the app constructor |
 | Express | `uzeful/express` | `getEnv` in the app constructor |
 
 All `fetch` adapters expect an async handler: `async () => Response`. Runtime-neutral dependencies can move between adapters; platform-specific bindings still need replacements.
@@ -103,7 +103,7 @@ Scheduled and queue handlers have environment and state, but no HTTP request. Ho
 The HTTP handler takes payload format 2.0, which API Gateway HTTP APIs and Lambda Function URLs send:
 
 ```ts title="src/handler.ts"
-import { LambdaUzefulApp } from "uzeful/aws-lambda";
+import { LambdaUzefulApp } from "uzeful/aws";
 
 // Create clients once, outside the handler: warm invocations reuse them.
 const env = { serviceName: process.env.SERVICE_NAME ?? "api" };
@@ -123,7 +123,7 @@ Bundle the handler for Lambda's Node.js runtime (Uzeful ships TypeScript source)
 ### Scheduled jobs and SQS
 
 ```ts
-import { uzeLambdaSqs } from "uzeful/aws-lambda";
+import { uzeLambdaSqs } from "uzeful/aws";
 
 // An EventBridge rule or EventBridge Scheduler target.
 export const scheduled = app.run(async () => {

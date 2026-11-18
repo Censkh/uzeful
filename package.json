@@ -35,8 +35,8 @@
     "./express": {
       "default": "./src/express/index.ts"
     },
-    "./aws-lambda": {
-      "default": "./src/aws-lambda/index.ts"
+    "./aws": {
+      "default": "./src/aws/index.ts"
     },
     "./logger": {
       "workerd": "./src/logger/index.ts",
@@ -74,6 +74,7 @@
     "backend",
     "hooks",
     "cloudflare",
+    "aws",
     "aws-lambda",
     "logging",
     "errors",
