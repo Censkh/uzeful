@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-white.svg)](LICENSE)
 
-**Hooks for the backend.** Share typed dependencies, state, and lifecycle hooks within each request, without passing context through every function. Runs on Cloudflare Workers, Bun, and Express.
+**Hooks for the backend.** Share typed dependencies, state, and lifecycle hooks within each request, without passing context through every function. Runs on Cloudflare Workers, AWS Lambda, Bun, and Express.
 
 ```bash
 npm install uzeful
@@ -46,4 +46,4 @@ Hooks are ordinary functions. Call them conditionally, compose them, and use the
 - [Getting started](https://uzeful.io/) — installation and your first application.
 - [Context and hooks](https://uzeful.io/context-and-hooks/) — dependencies, request state, and testing.
 - [Caching](https://uzeful.io/caching/) — storage and cache state.
-- [Runtime adapters](https://uzeful.io/adapters/) — Cloudflare Workers, Bun, and Express.
+- [Runtime adapters](https://uzeful.io/adapters/) — Cloudflare Workers, AWS Lambda, Bun, and Express.
