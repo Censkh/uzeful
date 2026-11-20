@@ -164,6 +164,54 @@ describe("cache", () => {
     );
   });
 
+  test("clears an item even when a background write before it failed", async () => {
+    const values = new Map<string, unknown>([["replicated:app:state:parent", "stale"]]);
+    const waitUntilPromises: Promise<unknown>[] = [];
+    const store = {
+      get: async (key: string) => values.get(key) ?? null,
+      set: async (key: string, value: unknown) => {
+        values.set(key, value);
+      },
+      delete: async (key: string) => {
+        values.delete(key);
+      },
+      getMany: async (keys: string[]) => keys.map((key) => values.get(key) ?? null),
+      setMany: async () => {
+        throw new Error("KV PUT failed: 429 Too Many Requests");
+      },
+      deleteMany: async (keys: string[]) => {
+        for (const key of keys) values.delete(key);
+      },
+    };
+    const namespace = createCacheNamespace<string>({ id: "state", type: "replicated" });
+    const uze = new UzefulApp<Record<string, unknown>, Request>({
+      cache: {
+        stores: { replicated: async () => store },
+        getKeyPrefix: () => "app",
+        getVersion: () => "v1",
+      },
+    });
+
+    await uze.execute(
+      {
+        request: new Request("https://example.com/"),
+        env: {},
+        waitUntil: (promise) => waitUntilPromises.push(promise),
+        rawContext: {},
+      },
+      async () => {
+        const cache = uzeCacheState(namespace);
+        cache.setItemInBackground("sibling", "value");
+        await cache.clearItem("parent");
+        expect(values.has("replicated:app:state:parent")).toBe(false);
+        cache.setItemInBackground("sibling", "value");
+        await cache.clearItems(["parent", "other"]);
+        // The failed write still reports itself where it was sent.
+        await expect(waitUntilPromises[0]).rejects.toThrow("429");
+      },
+    );
+  });
+
   test("uses the configured store for each namespace type", async () => {
     const edgeStore = new InMemoryKeyStore();
     const replicatedStore = new InMemoryKeyStore();

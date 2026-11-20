@@ -298,7 +298,9 @@ export const uzeCacheState = <T>(namespace: CacheNamespace<T>) => {
       return rest;
     });
 
-    await getBackgroundCacheWriteBatches()?.[namespace.type]?.flushPromise;
+    // Only to order the deletion after them: a background write's failure is its own, reported
+    // where it was sent, and the deletion stands either way.
+    await getBackgroundCacheWriteBatches()?.[namespace.type]?.flushPromise?.catch(() => {});
     await keyStore.delete(cacheKey);
     debugLog("Delete key store", { key: cacheKey });
   };
@@ -431,7 +433,9 @@ export const uzeCacheState = <T>(namespace: CacheNamespace<T>) => {
     });
 
     const keyStore = await getKeyStore();
-    await getBackgroundCacheWriteBatches()?.[namespace.type]?.flushPromise;
+    // Only to order the deletion after them: a background write's failure is its own, reported
+    // where it was sent, and the deletion stands either way.
+    await getBackgroundCacheWriteBatches()?.[namespace.type]?.flushPromise?.catch(() => {});
     await keyStore.deleteMany(cacheKeys);
     debugLog("Delete many key store", {
       count: cacheKeys.length,
