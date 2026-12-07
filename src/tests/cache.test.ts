@@ -49,6 +49,36 @@ describe("cache", () => {
     );
   });
 
+  test("forgets a request's copy of an item without deleting it from the store", async () => {
+    const store = new InMemoryKeyStore();
+    const deletes = spyOn(store, "delete");
+    const deleteMany = spyOn(store, "deleteMany");
+    const namespace = createCacheNamespace<string>({ id: "assets", type: "edge" });
+    const uze = new UzefulApp<Record<string, unknown>, Request>({
+      cache: { stores: { edge: async () => store }, getKeyPrefix: () => "app" },
+    });
+
+    await uze.execute(
+      { request: new Request("https://example.com/"), env: {}, waitUntil: () => {}, rawContext: {} },
+      async () => {
+        const cache = uzeCacheState(namespace);
+        await cache.setItem("1", "old");
+        expect(await cache.getItem("1")).toBe("old");
+        // Another writer replaces the stored value; this request still holds its own copy.
+        const key = "edge:app:assets:1";
+        const stored = (await store.get<{ data: string }>(key))!;
+        await store.set(key, { ...stored, data: "new" });
+        expect(await cache.getItem("1")).toBe("old");
+
+        cache.forgetItems(["1"]);
+
+        expect(await cache.getItem("1")).toBe("new");
+        expect(deletes).not.toHaveBeenCalled();
+        expect(deleteMany).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   test("uses cache versions in versioned namespaces", async () => {
     const store = new InMemoryKeyStore();
     const namespace = createVersionedCacheNamespace<string>({ id: "settings", type: "edge" });

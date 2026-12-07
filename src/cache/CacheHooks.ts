@@ -443,11 +443,26 @@ export const uzeCacheState = <T>(namespace: CacheNamespace<T>) => {
     });
   };
 
+  /**
+   * Forgets this request's copies of `keys` without touching the store, so its next reads go to the
+   * store: for values another writer (a Durable Object, say) has already replaced or deleted there,
+   * where a deletion from here too would only be one more billed write.
+   */
+  const forgetItems = (keys: string[]) => {
+    const cacheKeys = keys.map(generateCacheKey);
+    setRequestCache((previous) => {
+      const next = { ...previous };
+      for (const key of cacheKeys) delete next[key];
+      return next;
+    });
+  };
+
   return {
     getItem,
     setItem,
     setItemInBackground,
     clearItem,
+    forgetItems,
     get,
     set,
     setInBackground,
