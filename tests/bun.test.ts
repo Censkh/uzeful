@@ -50,7 +50,7 @@ describe("Bun Uzeful app", () => {
     expect(await response.json()).toMatchObject({ code: "bun/test-error", message: "Bun adapter error" });
   });
 
-  test("identifies an error response by the request ID instead of a stack trace ID", async () => {
+  test("identifies an error response with both the request ID and stack trace ID", async () => {
     const app = new BunUzefulApp<Record<string, never>>();
     let requestId: string | undefined;
     const fetchHandler = app.fetch(
@@ -67,6 +67,7 @@ describe("Bun Uzeful app", () => {
       code: "bun/test-error",
       message: expect.any(String),
       requestId: requestId!,
+      traceId: expect.stringMatching(/\S+/),
       details: {},
     });
   });
