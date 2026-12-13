@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import SendableError from "sendable-error";
 import { createStateKey, UzefulApp, uzeContextInternal, uzeMemoryState, uzeRequestId, uzeRequestState } from "../src";
+import { toErrorResponse } from "../src/ErrorResponse";
 import { run } from "./helpers";
 
 describe("context and state", () => {
@@ -23,6 +25,18 @@ describe("context and state", () => {
     expect(first.counter).toBe(2);
     expect(second.counter).toBe(1);
     expect(first.requestId).not.toBe(second.requestId);
+  });
+
+  test("error responses preserve the error fingerprint across separate requests", async () => {
+    const error = new SendableError({ message: "Failure" });
+    const respond = () =>
+      run(async () => {
+        const body = (await toErrorResponse(error).json()) as { traceId: string; requestId: string };
+        expect(body.traceId).toBe(error.getTraceId());
+        expect(body.requestId).toBe(uzeRequestId());
+        return body.requestId;
+      });
+    expect(await respond()).not.toBe(await respond());
   });
 
   test("memory state persists across runs", async () => {
